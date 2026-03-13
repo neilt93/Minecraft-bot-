@@ -1,0 +1,23 @@
+{
+  "name": "minecraft-ai",
+  "version": "1.0.0",
+  "description": "AI-powered Minecraft bot that explores, builds, and learns autonomously",
+  "main": "bot/index.js",
+  "scripts": {
+    "start": "node bot/index.js",
+    "dashboard": "node server/dashboard.js",
+    "timelapse": "node logger/timelapse.js"
+  },
+  "dependencies": {
+    "mineflayer": "^4.20.1",
+    "mineflayer-pathfinder": "^2.4.5",
+    "mineflayer-collectblock": "^1.4.1",
+    "prismarine-viewer": "^1.28.0",
+    "express": "^4.18.2",
+    "ws": "^8.16.0",
+    "sharp": "^0.33.2",
+    "fluent-ffmpeg": "^2.1.2",
+    "dotenv": "^16.3.1",
+    "vec3": "^0.1.10"
+  }
+}

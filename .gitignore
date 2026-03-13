@@ -1,0 +1,6 @@
+node_modules/
+.env
+logger/screenshots/*.png
+logger/timelapses/*.mp4
+checkpoints/*.json
+!checkpoints/.gitkeep

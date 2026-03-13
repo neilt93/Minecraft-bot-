@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MinecraftAI Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Courier New', monospace;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      padding: 20px;
+    }
+    h1 {
+      color: #00ff88;
+      margin-bottom: 20px;
+      font-size: 24px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      max-width: 1200px;
+    }
+    .card {
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .card h2 {
+      color: #00ff88;
+      font-size: 14px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      letter-spacing: 1px;
+    }
+    .status {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    .status.running { background: #00ff8833; color: #00ff88; }
+    .status.dead { background: #ff000033; color: #ff4444; }
+    .status.disconnected { background: #ffaa0033; color: #ffaa00; }
+    .status.starting { background: #0088ff33; color: #0088ff; }
+    .thought-box {
+      background: #0a0a1a;
+      border-left: 3px solid #00ff88;
+      padding: 12px;
+      margin: 8px 0;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .stat { margin: 4px 0; }
+    .stat .label { color: #888; }
+    .stat .value { color: #fff; font-weight: bold; }
+    .log-entry {
+      border-bottom: 1px solid #0f3460;
+      padding: 8px 0;
+      font-size: 13px;
+    }
+    .log-entry .time { color: #666; font-size: 11px; }
+    .log-list { max-height: 300px; overflow-y: auto; }
+    .screenshot-frame {
+      width: 100%;
+      max-height: 300px;
+      object-fit: contain;
+      border-radius: 4px;
+      background: #000;
+    }
+    .full-width { grid-column: 1 / -1; }
+    .error { color: #ff4444; }
+    #connection-status {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+    #connection-status.connected { background: #00ff8833; color: #00ff88; }
+    #connection-status.disconnected { background: #ff000033; color: #ff4444; }
+  </style>
+</head>
+<body>
+  <h1>MinecraftAI Dashboard</h1>
+  <div id="connection-status" class="disconnected">Connecting...</div>
+
+  <div class="grid">
+    <!-- Status Card -->
+    <div class="card">
+      <h2>Bot Status</h2>
+      <div class="stat">
+        <span class="label">Status: </span>
+        <span id="bot-status" class="status starting">starting</span>
+      </div>
+      <div class="stat">
+        <span class="label">Position: </span>
+        <span class="value" id="bot-position">-</span>
+      </div>
+      <div class="stat">
+        <span class="label">Health: </span>
+        <span class="value" id="bot-health">-</span>
+      </div>
+      <div class="stat">
+        <span class="label">Food: </span>
+        <span class="value" id="bot-food">-</span>
+      </div>
+      <div class="stat">
+        <span class="label">Loop: </span>
+        <span class="value" id="bot-loop">0</span>
+      </div>
+      <div class="stat">
+        <span class="label">Uptime: </span>
+        <span class="value" id="bot-uptime">-</span>
+      </div>
+    </div>
+
+    <!-- Memory Stats -->
+    <div class="card">
+      <h2>Memory & Learning</h2>
+      <div class="stat">
+        <span class="label">Total Builds: </span>
+        <span class="value" id="mem-builds">0</span>
+      </div>
+      <div class="stat">
+        <span class="label">Successful: </span>
+        <span class="value" id="mem-success">0</span>
+      </div>
+      <div class="stat">
+        <span class="label">Skills Learned: </span>
+        <span class="value" id="mem-skills">0</span>
+      </div>
+      <div class="stat">
+        <span class="label">Reflections: </span>
+        <span class="value" id="mem-reflections">0</span>
+      </div>
+      <div class="stat">
+        <span class="label">Total Actions: </span>
+        <span class="value" id="mem-actions">0</span>
+      </div>
+    </div>
+
+    <!-- Current Thought -->
+    <div class="card full-width">
+      <h2>Current Thought</h2>
+      <div class="stat">
+        <span class="label">Goal: </span>
+        <span class="value" id="current-goal">-</span>
+      </div>
+      <div class="thought-box" id="current-thought">Waiting for first thought...</div>
+      <div class="stat" style="margin-top: 8px;">
+        <span class="label">Last Action: </span>
+        <span class="value" id="last-action">-</span>
+      </div>
+    </div>
+
+    <!-- Inventory -->
+    <div class="card">
+      <h2>Inventory</h2>
+      <div id="inventory-list" class="log-list">
+        <div class="stat"><span class="label">Empty</span></div>
+      </div>
+    </div>
+
+    <!-- Screenshot -->
+    <div class="card">
+      <h2>Latest Screenshot</h2>
+      <img id="screenshot" class="screenshot-frame" src="/screenshot" alt="No screenshot available"
+           onerror="this.style.display='none'">
+      <div id="no-screenshot" style="color: #666; padding: 20px; text-align: center;">
+        Screenshots will appear here
+      </div>
+    </div>
+
+    <!-- Build Log -->
+    <div class="card full-width">
+      <h2>Build Log</h2>
+      <div id="build-log" class="log-list">
+        <div class="log-entry"><span class="label">No entries yet</span></div>
+      </div>
+    </div>
+
+    <!-- Errors -->
+    <div class="card full-width" id="errors-card" style="display: none;">
+      <h2>Errors</h2>
+      <div id="errors-list" class="log-list"></div>
+    </div>
+  </div>
+
+  <script>
+    let startedAt = null;
+
+    async function fetchState() {
+      try {
+        const res = await fetch('/state');
+        const state = await res.json();
+        updateDashboard(state);
+        document.getElementById('connection-status').className = 'connected';
+        document.getElementById('connection-status').textContent = 'Connected';
+      } catch (err) {
+        document.getElementById('connection-status').className = 'disconnected';
+        document.getElementById('connection-status').textContent = 'Disconnected';
+      }
+    }
+
+    function updateDashboard(state) {
+      // Status
+      const statusEl = document.getElementById('bot-status');
+      statusEl.textContent = state.status || 'unknown';
+      statusEl.className = 'status ' + (state.status || 'starting');
+
+      // Game state
+      if (state.gameState) {
+        const gs = state.gameState;
+        document.getElementById('bot-position').textContent =
+          `${gs.position.x}, ${gs.position.y}, ${gs.position.z}`;
+        document.getElementById('bot-health').textContent = `${gs.health}/20`;
+        document.getElementById('bot-food').textContent = `${gs.food}/20`;
+
+        // Inventory
+        const invEl = document.getElementById('inventory-list');
+        if (gs.inventory && gs.inventory.length > 0) {
+          invEl.innerHTML = gs.inventory
+            .map(i => `<div class="stat"><span class="value">${i.name}</span> <span class="label">x${i.count}</span></div>`)
+            .join('');
+        } else {
+          invEl.innerHTML = '<div class="stat"><span class="label">Empty</span></div>';
+        }
+      }
+
+      // Loop count
+      if (state.loopCount !== undefined) {
+        document.getElementById('bot-loop').textContent = state.loopCount;
+      }
+
+      // Uptime
+      if (state.startedAt) {
+        startedAt = new Date(state.startedAt);
+      }
+      if (startedAt) {
+        const diff = Math.floor((Date.now() - startedAt.getTime()) / 1000);
+        const h = Math.floor(diff / 3600);
+        const m = Math.floor((diff % 3600) / 60);
+        const s = diff % 60;
+        document.getElementById('bot-uptime').textContent =
+          `${h}h ${m}m ${s}s`;
+      }
+
+      // Thought
+      document.getElementById('current-goal').textContent = state.currentGoal || '-';
+      document.getElementById('current-thought').textContent = state.lastThought || 'Waiting...';
+      document.getElementById('last-action').textContent = state.lastAction || '-';
+
+      // Memory stats
+      if (state.memoryStats) {
+        const ms = state.memoryStats;
+        document.getElementById('mem-builds').textContent = ms.totalBuilds || 0;
+        document.getElementById('mem-success').textContent = ms.successfulBuilds || 0;
+        document.getElementById('mem-skills').textContent = ms.totalSkills || 0;
+        document.getElementById('mem-reflections').textContent = ms.totalReflections || 0;
+        document.getElementById('mem-actions').textContent = ms.totalActions || 0;
+      }
+
+      // Build log
+      if (state.buildLog && state.buildLog.length > 0) {
+        const logEl = document.getElementById('build-log');
+        logEl.innerHTML = state.buildLog.slice().reverse()
+          .map(entry => `
+            <div class="log-entry">
+              <span class="time">${new Date(entry.timestamp).toLocaleTimeString()}</span>
+              — Loop #${entry.loop}: ${entry.thought ? entry.thought.substring(0, 80) : 'no thought'}
+              (${entry.actionsSucceeded}/${entry.actionsPlanned} actions)
+            </div>
+          `).join('');
+      }
+
+      // Errors
+      if (state.errors && state.errors.length > 0) {
+        document.getElementById('errors-card').style.display = 'block';
+        document.getElementById('errors-list').innerHTML = state.errors.slice().reverse()
+          .map(e => `<div class="log-entry error">${e.time ? new Date(e.time).toLocaleTimeString() : ''} — ${e.type}: ${e.message || e.reason || 'unknown'}</div>`)
+          .join('');
+      }
+
+      // Refresh screenshot
+      const img = document.getElementById('screenshot');
+      img.src = '/screenshot?' + Date.now();
+      img.style.display = 'block';
+    }
+
+    // Poll every 5 seconds
+    setInterval(fetchState, 5000);
+    fetchState();
+  </script>
+</body>
+</html>
